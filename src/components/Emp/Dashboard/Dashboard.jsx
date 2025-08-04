@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import DashboardPage from './DashboardPage';
 import EmployeesPage from './EmployeesPage';
-import ProjectsPage from './ProjectsPage';
 import DocumentsPage from './DocumentsPage';
 import CalendarPage from './CalendarPage';
 import MessagesPage from './MessagesPage';
@@ -27,11 +26,13 @@ import SettingsPage from './SettingsPage';
 import IssuesDashboard from './ProjectsPage';
 import TimeTracker from './TimeTracker';
 import EmployeeProfile from './Profile';
+import { useNavigate } from 'react-router-dom';
 
 // Main App Component
 const EmployeeDashboard = () => {
   const [currentPage, setCurrentPage] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const navigate=useNavigate()
 
   
   // Mapping of pages to their components
@@ -51,15 +52,15 @@ const EmployeeDashboard = () => {
   // Navigation items
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <Home size={20} /> },
-    { id: 'employees', label: 'Employees', icon: <Users size={20} /> },
+    // { id: 'employees', label: 'Employees', icon: <Users size={20} /> },
     { id: 'projects', label: 'Projects', icon: <Briefcase size={20} /> },
-    { id: 'documents', label: 'Documents', icon: <FileText size={20} /> },
-    { id: 'calendar', label: 'Calendar', icon: <Calendar size={20} /> },
-    { id: 'messages', label: 'Messages', icon: <MessageSquare size={20} /> },
-    { id: 'analytics', label: 'Analytics', icon: <TrendingUp size={20} /> },
-    { id: 'settings', label: 'Settings', icon: <Settings size={20} /> },
-    { id: 'timetracker', label: 'Time Tracker', icon: <Clock size={20} /> }, // 🕒 New tab!
-    { id: 'profile', label: 'Profile', icon: <UserRoundPen size={20} /> }, // 🕒 New tab!
+    // { id: 'documents', label: 'Documents', icon: <FileText size={20} /> },
+    // { id: 'calendar', label: 'Calendar', icon: <Calendar size={20} /> },
+    // { id: 'messages', label: 'Messages', icon: <MessageSquare size={20} /> },
+    // { id: 'analytics', label: 'Analytics', icon: <TrendingUp size={20} /> },
+    // { id: 'settings', label: 'Settings', icon: <Settings size={20} /> },
+    // { id: 'timetracker', label: 'Time Tracker', icon: <Clock size={20} /> }, // 🕒 New tab!
+    // { id: 'profile', label: 'Profile', icon: <UserRoundPen size={20} /> }, // 🕒 New tab!
   ];
 
   return (
@@ -121,9 +122,17 @@ const EmployeeDashboard = () => {
           
           <div className="flex items-center space-x-4">
           
-            <button className="p-2 text-gray-500 hover:text-gray-700">
-              <LogOut size={20} />
-            </button>
+          <button
+  className="p-2 text-gray-500 hover:text-gray-700"
+  onClick={() => {
+    localStorage.removeItem('employeeData'); // Clear user session
+    localStorage.removeItem('token'); 
+    navigate('/') // Redirect to login page
+  }}
+>
+  <LogOut size={20} />
+</button>
+
           </div>
         </header>
         

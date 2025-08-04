@@ -10,7 +10,7 @@ const LogoutPage = () => {
     localStorage.removeItem("user");
 
     // Redirect to login page after logout
-    navigate("/clogin");
+    navigate("/");
   }, [navigate]);
 
   return (

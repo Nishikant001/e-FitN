@@ -10,13 +10,15 @@ import IssuePriorityBadge from './IssuePriorityBadge';
 import DashboardContent from './DashboardContent';
 import MyIssuesContent from './MyIssuesContent';
 import ReportedIssuesContent from './ReportedIssuesContent';
-import TeamContent from './TeamContent';
+
 import CategoriesContent from './CategoriesContent';
 import CommentsContent from './CommentsContent';
+import { useNavigate } from 'react-router-dom';
 
 export default function CustomerDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const navigate=useNavigate()
   
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen);
@@ -51,45 +53,43 @@ export default function CustomerDashboard() {
               onClick={() => setActiveTab('my-issues')}
               badge="4"
             />
-            <SidebarItem 
+            {/* <SidebarItem 
               icon={<AlertCircle size={20} />} 
               text="Reported Issues" 
               isExpanded={isSidebarOpen}
               isActive={activeTab === 'reported-issues'}
               onClick={() => setActiveTab('reported-issues')}
-            />
-            <SidebarItem 
-              icon={<Users size={20} />} 
-              text="Team" 
-              isExpanded={isSidebarOpen}
-              isActive={activeTab === 'team'}
-              onClick={() => setActiveTab('team')}
-            />
-            <SidebarItem 
+            /> */}
+            
+            {/* <SidebarItem 
               icon={<Tag size={20} />} 
               text="Categories" 
               isExpanded={isSidebarOpen}
               isActive={activeTab === 'categories'}
               onClick={() => setActiveTab('categories')}
-            />
-            <SidebarItem 
+            /> */}
+            {/* <SidebarItem 
               icon={<MessageSquare size={20} />} 
               text="Comments" 
               isExpanded={isSidebarOpen}
               isActive={activeTab === 'comments'}
               onClick={() => setActiveTab('comments')}
               badge="2"
-            />
+            /> */}
           </nav>
         </div>
         
         <div className="absolute bottom-0 w-fit border-t border-gray-700 p-4">
-          <SidebarItem
-            icon={<LogOut size={20} />} 
-            text="Logout" 
-            isExpanded={isSidebarOpen}
-            onClick={() => alert('Logout clicked')}
-          />
+        <SidebarItem
+  icon={<LogOut size={20} />} 
+  text="Logout" 
+  isExpanded={isSidebarOpen}
+  onClick={() => {
+    localStorage.clear();        // Clear all localStorage items
+    navigate('/');         // Redirect to login page
+  }}
+/>
+
         </div>
       </div>
       
@@ -102,7 +102,7 @@ export default function CustomerDashboard() {
               {activeTab === 'dashboard' && 'Dashboard'}
               {activeTab === 'my-issues' && 'My Issues'}
               {activeTab === 'reported-issues' && 'Reported Issues'}
-              {activeTab === 'team' && 'Team'}
+              
               {activeTab === 'categories' && 'Categories'}
               {activeTab === 'comments' && 'Comments'}
             </h1>
@@ -118,7 +118,7 @@ export default function CustomerDashboard() {
           {activeTab === 'dashboard' && <DashboardContent />}
           {activeTab === 'my-issues' && <MyIssuesContent />}
           {activeTab === 'reported-issues' && <ReportedIssuesContent />}
-          {activeTab === 'team' && <TeamContent />}
+          
           {activeTab === 'categories' && <CategoriesContent />}
           {activeTab === 'comments' && <CommentsContent />}
         </main>

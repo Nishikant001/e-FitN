@@ -1,840 +1,1018 @@
-// App.js
-import React, { useState, useEffect } from 'react';
-import EmployeeTimeTracking from './EmployeeTimeTracking';
-import { Plus, X, Edit, Trash, Clock, Users, FileText } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import {
+  Plus,
+  Edit,
+  Trash,
+  ArrowUp,
+  ArrowDown,
+  Search,
+  X,
+  AlertTriangle,
+  Upload,
+  FileSpreadsheet,
+  Download,
+} from "lucide-react";
 
-function Team() {
-  // State for team members
-  const [team, setTeam] = useState([
-    { id: 1, name: 'John Doe', role: 'Frontend Developer', avatar: '/api/placeholder/40/40', email: 'john.doe@example.com' },
-    { id: 2, name: 'Jane Smith', role: 'Backend Developer', avatar: '/api/placeholder/40/40', email: 'jane.smith@example.com' },
-    { id: 3, name: 'Mike Johnson', role: 'UI Designer', avatar: '/api/placeholder/40/40', email: 'mike.j@example.com' },
-    { id: 4, name: 'Sara Wilson', role: 'Project Manager', avatar: '/api/placeholder/40/40', email: 'sara.w@example.com' },
-  ]);
+const Team = () => {
+  // States for team members and API data
+  const [team, setTeam] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // State for issues
+  // State for issues (kept from original implementation)
   const [issues, setIssues] = useState([
-    { id: 1, title: 'Fix navbar responsiveness', description: 'Navbar breaks on mobile view', priority: 'High', assignee: 2, status: 'In Progress', createdAt: '2025-04-02' },
-    { id: 2, title: 'Implement user authentication', description: 'Create login and signup flows', priority: 'High', assignee: null, status: 'Open', createdAt: '2025-04-03' },
-    { id: 3, title: 'Design new logo', description: 'Create modern logo for the app', priority: 'Medium', assignee: 3, status: 'Open', createdAt: '2025-04-05' },
-    { id: 4, title: 'Optimize database queries', description: 'Queries are taking too long to execute', priority: 'Medium', assignee: null, status: 'Open', createdAt: '2025-04-06' },
+    { id: 101, assignee: 1 },
+    { id: 102, assignee: 2 },
+    { id: 103, assignee: 2 },
+    { id: 104, assignee: 3 },
   ]);
 
-  // Current view state
-  const [activeView, setActiveView] = useState('issues');
-  
-  // States for modals
-  const [isAddIssueModalOpen, setIsAddIssueModalOpen] = useState(false);
-  const [isEditIssueModalOpen, setIsEditIssueModalOpen] = useState(false);
+  // State for modals
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
   const [isEditMemberModalOpen, setIsEditMemberModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-  
-  // Form states
-  const [newIssue, setNewIssue] = useState({
-    title: '',
-    description: '',
-    priority: 'Medium',
-    assignee: '',
-    status: 'Open'
-  });
-  
-  const [editingIssue, setEditingIssue] = useState(null);
-  const [itemToDelete, setItemToDelete] = useState(null);
-  
-  const [newMember, setNewMember] = useState({
-    name: '',
-    role: '',
-    email: '',
-    avatar: '/api/placeholder/40/40'
-  });
-  
+  const [isBulkUploadModalOpen, setIsBulkUploadModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
-  
-  // Filter states
-  const [issueFilters, setIssueFilters] = useState({
-    status: 'all',
-    priority: 'all',
-    assignee: 'all'
-  });
-  
-  // Reset forms when modals close
-  useEffect(() => {
-    if (!isAddIssueModalOpen) {
-      setNewIssue({
-        title: '',
-        description: '',
-        priority: 'Medium',
-        assignee: '',
-        status: 'Open'
-      });
-    }
-    
-    if (!isAddMemberModalOpen) {
-      setNewMember({
-        name: '',
-        role: '',
-        email: '',
-        avatar: '/api/placeholder/40/40'
-      });
-    }
-  }, [isAddIssueModalOpen, isAddMemberModalOpen]);
+  const [itemToDelete, setItemToDelete] = useState(null);
 
-  // CRUD operations for issues
-  const handleAddIssue = (e) => {
-    e.preventDefault();
-    const currentDate = new Date().toISOString().split('T')[0];
-    
-    const issueToAdd = {
-      id: issues.length > 0 ? Math.max(...issues.map(i => i.id)) + 1 : 1,
-      ...newIssue,
-      assignee: newIssue.assignee ? parseInt(newIssue.assignee) : null,
-      createdAt: currentDate
-    };
-    
-    setIssues(prev => [...prev, issueToAdd]);
-    setIsAddIssueModalOpen(false);
+  // Form state for new member
+  const [newMember, setNewMember] = useState({
+    name: "",
+    Module: "",
+    email: "",
+  });
+
+  // Bulk upload states
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadLoading, setUploadLoading] = useState(false);
+  const [uploadResult, setUploadResult] = useState(null);
+
+  // Sorting state
+  const [sortField, setSortField] = useState("name");
+  const [sortDirection, setSortDirection] = useState("asc");
+
+  // Search state
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const getCompanyId = () => {
+    try {
+      const userData = JSON.parse(localStorage.getItem("user"));
+      const companyId = userData?.user?.companyId;
+
+      if (!companyId) {
+        throw new Error("Company ID not found in user data");
+      }
+      return companyId;
+    } catch (error) {
+      console.error("Error parsing localStorage 'user':", error);
+      return "2";
+    }
   };
-  
-  const handleUpdateIssue = (e) => {
+
+  // Fetch all employees from API
+  useEffect(() => {
+    const fetchEmployees = async () => {
+      setLoading(true);
+      try {
+        const companyId = getCompanyId();
+        console.log("Fetching employees for companyId:", companyId);
+
+        const response = await fetch(
+          `http://103.151.107.115:5000/emp/allEmp/${companyId}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch employees");
+        }
+
+        const data = await response.json();
+        setTeam(
+          data.employees.map((emp) => ({
+            id: emp.id || emp._id,
+            name: emp.firstname && emp.lastname 
+              ? `${emp.firstname} ${emp.lastname}` 
+              : emp.name,
+            Module: emp.Module,
+            email: emp.email,
+            firstname: emp.firstname,
+            lastname: emp.lastname,
+          }))
+        );
+        setLoading(false);
+      } catch (err) {
+        setError(err.message);
+        setLoading(false);
+        console.error("Error fetching employees:", err);
+      }
+    };
+
+    fetchEmployees();
+  }, []);
+
+const handlemanualAddMember = async (e) => {
     e.preventDefault();
-    setIssues(prev => 
-      prev.map(issue => 
-        issue.id === editingIssue.id ? {
-          ...editingIssue,
-          assignee: editingIssue.assignee ? parseInt(editingIssue.assignee) : null
-        } : issue
-      )
+
+    // Get company ID from localStorage
+     const userData = JSON.parse(localStorage.getItem("user"));
+        const companyId = userData?.user?.companyId;
+    console.log("Adding employee for companyId:", companyId);
+    // Create payload for API
+    const payload = {
+      name: newMember.name,
+      role: newMember.role,
+      email: newMember.email,
+      companyId: companyId,
+    };
+
+    try {
+      const response = await fetch("http://103.151.107.115:5000/company/manualAdd", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to add employee");
+      }
+
+      const data = await response.json();
+
+      // Add new employee to state with returned data
+      const newEmployeeWithAvatar = {
+        ...data,
+        id: data.id || data._id,
+      };
+
+      setTeam([...team, newEmployeeWithAvatar]);
+
+      // Reset form
+      setNewMember({
+        name: "",
+        role: "",
+        email: "",
+      });
+
+      setIsAddMemberModalOpen(false);
+    } catch (err) {
+      console.error("Error adding employee:", err);
+      alert("Failed to add employee: " + err.message);
+    }
+  };
+  // Handle sorting
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  // Sort and filter team members
+  const sortedAndFilteredTeam = [...team]
+    .filter(
+      (member) =>
+        member.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        "" ||
+        member.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        "" ||
+        member.Module?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        ""
+    )
+    .sort((a, b) => {
+      if (sortDirection === "asc") {
+        return a[sortField] && b[sortField]
+          ? a[sortField].localeCompare(b[sortField])
+          : 0;
+      } else {
+        return a[sortField] && b[sortField]
+          ? b[sortField].localeCompare(a[sortField])
+          : 0;
+      }
+    });
+
+  // Calculate workload percentage
+  const calculateWorkload = (memberId) => {
+    return Math.min(
+      100,
+      issues.filter((issue) => issue.assignee === memberId).length * 20
     );
-    setIsEditIssueModalOpen(false);
   };
-  
-  const handleDeleteIssue = () => {
-    setIssues(prev => prev.filter(issue => issue.id !== itemToDelete.id));
-    setIsDeleteConfirmOpen(false);
-    setItemToDelete(null);
+
+  // Get workload status
+  const getWorkloadStatus = (percentage) => {
+    if (percentage > 70)
+      return { label: "High", color: "text-red-600 bg-red-50" };
+    if (percentage > 30)
+      return { label: "Medium", color: "text-yellow-600 bg-yellow-50" };
+    return { label: "Low", color: "text-green-600 bg-green-50" };
   };
-  
-  // CRUD operations for team members
-  const handleAddMember = (e) => {
+
+  // Handle adding a new member
+  const handleAddMember = async (e) => {
     e.preventDefault();
-    const memberToAdd = {
-      id: team.length > 0 ? Math.max(...team.map(m => m.id)) + 1 : 1,
-      ...newMember
+
+    const companyId = getCompanyId();
+    console.log("Adding employee for companyId:", companyId);
+
+    // Split name into firstname and lastname
+    const nameParts = newMember.name.trim().split(' ');
+    const firstname = nameParts[0] || '';
+    const lastname = nameParts.slice(1).join(' ') || '';
+
+    const payload = {
+      firstname,
+      lastname,
+      Module: newMember.Module,
+      email: newMember.email,
+      companyId: companyId,
     };
-    
-    setTeam(prev => [...prev, memberToAdd]);
-    setIsAddMemberModalOpen(false);
+
+    try {
+      const response = await fetch("http://103.151.107.115:5000/company/addEmp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to add employee");
+      }
+
+      const data = await response.json();
+
+      const newEmployeeWithAvatar = {
+        ...data,
+        id: data.id || data._id,
+        name: `${data.firstname} ${data.lastname}`.trim(),
+      };
+
+      setTeam([...team, newEmployeeWithAvatar]);
+
+      setNewMember({
+        name: "",
+        Module: "",
+        email: "",
+      });
+
+      setIsAddMemberModalOpen(false);
+    } catch (err) {
+      console.error("Error adding employee:", err);
+      alert("Failed to add employee: " + err.message);
+    }
   };
-  
-  const handleUpdateMember = (e) => {
+
+  // Handle editing a member
+  const handleEditMember = (e) => {
     e.preventDefault();
-    setTeam(prev => 
-      prev.map(member => 
+    setTeam(
+      team.map((member) =>
         member.id === editingMember.id ? editingMember : member
       )
     );
     setIsEditMemberModalOpen(false);
   };
-  
+
+  // Handle deleting a member
   const handleDeleteMember = () => {
-    // First reassign any issues assigned to this member
-    setIssues(prev => 
-      prev.map(issue => 
-        issue.assignee === itemToDelete.id ? { ...issue, assignee: null } : issue
-      )
+    if (itemToDelete && itemToDelete.type === "member") {
+      setTeam(team.filter((member) => member.id !== itemToDelete.id));
+      setIsDeleteConfirmOpen(false);
+      setItemToDelete(null);
+    }
+  };
+
+  // Handle file selection for bulk upload
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (file && (file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || 
+                 file.type === "application/vnd.ms-excel")) {
+      setSelectedFile(file);
+      setUploadResult(null);
+    } else {
+      alert("Please select a valid Excel file (.xlsx or .xls)");
+      e.target.value = "";
+    }
+  };
+
+  // Handle bulk upload
+  const handleBulkUpload = async () => {
+    if (!selectedFile) {
+      alert("Please select a file first");
+      return;
+    }
+
+    setUploadLoading(true);
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const companyId = getCompanyId();
+      const response = await fetch(`http://103.151.107.115:5000/company/addEmp/${companyId}`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to upload employees");
+      }
+
+      setUploadResult({
+        success: true,
+        message: data.message,
+        count: data.employees?.length || 0,
+      });
+
+      // Refresh the employee list
+      // const companyId = getCompanyId();
+      const employeesResponse = await fetch(
+        `http://103.151.107.115:5000/emp/allEmp/${companyId}`
+      );
+      
+      if (employeesResponse.ok) {
+        const employeesData = await employeesResponse.json();
+        setTeam(
+          employeesData.employees.map((emp) => ({
+            id: emp.id || emp._id,
+            name: emp.firstname && emp.lastname 
+              ? `${emp.firstname} ${emp.lastname}` 
+              : emp.name,
+            Module: emp.Module,
+            email: emp.email,
+            firstname: emp.firstname,
+            lastname: emp.lastname,
+          }))
+        );
+      }
+
+    } catch (err) {
+      console.error("Error uploading employees:", err);
+      setUploadResult({
+        success: false,
+        message: err.message,
+      });
+    } finally {
+      setUploadLoading(false);
+    }
+  };
+
+  // Download template
+  const downloadTemplate = () => {
+    const csvContent = "firstname,lastname,Module,email,companyId\nJohn,Doe,Developer,john.doe@example.com," + getCompanyId() + "\nJane,Smith,Designer,jane.smith@example.com," + getCompanyId();
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", "employee_template.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Display loading state
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="text-lg font-medium text-gray-700">
+          Loading employees...
+        </div>
+      </div>
     );
-    
-    // Then delete the member
-    setTeam(prev => prev.filter(member => member.id !== itemToDelete.id));
-    setIsDeleteConfirmOpen(false);
-    setItemToDelete(null);
-  };
-  
-  // Helper functions
-  const getAssigneeName = (assigneeId) => {
-    if (!assigneeId) return 'Unassigned';
-    const member = team.find(m => m.id === assigneeId);
-    return member ? member.name : 'Unknown';
-  };
-  
-  const getStatusClass = (status) => {
-    switch(status) {
-      case 'Open': return 'bg-gray-100 text-gray-800';
-      case 'In Progress': return 'bg-blue-100 text-blue-800';
-      case 'Review': return 'bg-purple-100 text-purple-800';
-      case 'Done': return 'bg-green-100 text-green-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-  
-  const getPriorityClass = (priority) => {
-    switch(priority) {
-      case 'High': return 'bg-red-100 text-red-800';
-      case 'Medium': return 'bg-yellow-100 text-yellow-800';
-      case 'Low': return 'bg-green-100 text-green-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-  
-  // Filter issues based on current filters
-  const filteredIssues = issues.filter(issue => {
-    const statusMatch = issueFilters.status === 'all' || issue.status === issueFilters.status;
-    const priorityMatch = issueFilters.priority === 'all' || issue.priority === issueFilters.priority;
-    const assigneeMatch = issueFilters.assignee === 'all' || 
-                         (issueFilters.assignee === 'unassigned' && !issue.assignee) || 
-                         (issue.assignee === parseInt(issueFilters.assignee));
-    
-    return statusMatch && priorityMatch && assigneeMatch;
-  });
-  
+  }
+
+  // Display error state
+  if (error) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="text-lg font-medium text-red-600">Error: {error}</div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Navigation */}
-      <nav className="bg-teal-600 text-white p-4 shadow-md">
-        <div className="container mx-auto flex justify-between items-center">
-          <h1 className="text-xl font-bold">Team Management System</h1>
-          <div className="flex space-x-4">
-            <button 
-              onClick={() => setActiveView('issues')}
-              className={`flex items-center px-3 py-2 rounded-md ${activeView === 'issues' ? 'bg-teal-800' : 'hover:bg-indigo-700'}`}
-            >
-              <FileText size={18} className="mr-2" />
-              Issues
-            </button>
-            <button 
-              onClick={() => setActiveView('team')}
-              className={`flex items-center px-3 py-2 rounded-md ${activeView === 'team' ? 'bg-teal-800' : 'hover:bg-indigo-700'}`}
-            >
-              <Users size={18} className="mr-2" />
-              Team
-            </button>
-            <button 
-              onClick={() => setActiveView('time')}
-              className={`flex items-center px-3 py-2 rounded-md ${activeView === 'time' ? 'bg-teal-800' : 'hover:bg-indigo-700'}`}
-            >
-              <Clock size={18} className="mr-2" />
-              Time Tracking
-            </button>
+    <div className="bg-white rounded-lg shadow">
+      {/* Header and Actions */}
+      <div className="p-6 border-b border-gray-200">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <h2 className="text-2xl font-bold text-gray-800">Team Members</h2>
+
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <div className="relative flex-grow sm:flex-grow-0 sm:w-64">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Search size={16} className="text-gray-400" />
+              </div>
+              <input
+                type="text"
+                placeholder="Search members..."
+                className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setIsAddMemberModalOpen(true)}
+                className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-teal-700 transition-colors flex items-center justify-center"
+              >
+                <Plus size={16} className="mr-2" />
+                Add Employee
+              </button>
+
+              <button
+                onClick={() => setIsBulkUploadModalOpen(true)}
+                className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors flex items-center justify-center"
+              >
+                <Upload size={16} className="mr-2" />
+                Bulk Upload
+              </button>
+            </div>
           </div>
         </div>
-      </nav>
+      </div>
 
-      <main className="container mx-auto p-4">
-        {/* Issues View */}
-        {activeView === 'issues' && (
-          <div>
-            <div className="bg-white rounded-lg shadow p-6 mb-4">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold">Issues</h2>
-                <button 
-                  onClick={() => setIsAddIssueModalOpen(true)}
-                  className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+      {/* Table */}
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gray-50">
+            <tr>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                <div
+                  className="flex items-center cursor-pointer"
+                  onClick={() => handleSort("name")}
                 >
-                  <Plus size={18} className="mr-2" />
-                  Add Issue
-                </button>
-              </div>
-              
-              {/* Filters */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select
-                    value={issueFilters.status}
-                    onChange={(e) => setIssueFilters({...issueFilters, status: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="Open">Open</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Review">Review</option>
-                    <option value="Done">Done</option>
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
-                  <select
-                    value={issueFilters.priority}
-                    onChange={(e) => setIssueFilters({...issueFilters, priority: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="all">All Priorities</option>
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Assignee</label>
-                  <select
-                    value={issueFilters.assignee}
-                    onChange={(e) => setIssueFilters({...issueFilters, assignee: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="all">All Assignees</option>
-                    <option value="unassigned">Unassigned</option>
-                    {team.map(member => (
-                      <option key={member.id} value={member.id}>{member.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              
-              {/* Issues Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="bg-gray-50 text-left">
-                      <th className="py-3 px-4 font-medium text-gray-700">ID</th>
-                      <th className="py-3 px-4 font-medium text-gray-700">Title</th>
-                      <th className="py-3 px-4 font-medium text-gray-700">Priority</th>
-                      <th className="py-3 px-4 font-medium text-gray-700">Assignee</th>
-                      <th className="py-3 px-4 font-medium text-gray-700">Status</th>
-                      <th className="py-3 px-4 font-medium text-gray-700">Created</th>
-                      <th className="py-3 px-4 font-medium text-gray-700">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredIssues.length > 0 ? (
-                      filteredIssues.map(issue => (
-                        <tr key={issue.id} className="border-t hover:bg-gray-50">
-                          <td className="py-3 px-4">{issue.id}</td>
-                          <td className="py-3 px-4 font-medium">{issue.title}</td>
-                          <td className="py-3 px-4">
-                            <span className={`px-2 py-1 rounded text-xs font-medium ${getPriorityClass(issue.priority)}`}>
-                              {issue.priority}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            {issue.assignee ? (
-                              <div className="flex items-center">
-                                <img 
-                                  src={team.find(m => m.id === issue.assignee)?.avatar} 
-                                  alt="Avatar" 
-                                  className="w-6 h-6 rounded-full mr-2"
-                                />
-                                {getAssigneeName(issue.assignee)}
-                              </div>
-                            ) : 'Unassigned'}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusClass(issue.status)}`}>
-                              {issue.status}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-gray-500">{issue.createdAt}</td>
-                          <td className="py-3 px-4">
-                            <div className="flex space-x-2">
-                              <button 
-                                onClick={() => {
-                                  setEditingIssue({...issue, assignee: issue.assignee || ''});
-                                  setIsEditIssueModalOpen(true);
-                                }}
-                                className="text-blue-600 hover:text-blue-800"
-                              >
-                                <Edit size={16} />
-                              </button>
-                              <button 
-                                onClick={() => {
-                                  setItemToDelete({type: 'issue', id: issue.id, name: issue.title});
-                                  setIsDeleteConfirmOpen(true);
-                                }}
-                                className="text-red-600 hover:text-red-800"
-                              >
-                                <Trash size={16} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                  Employee
+                  {sortField === "name" &&
+                    (sortDirection === "asc" ? (
+                      <ArrowUp size={14} className="ml-1" />
                     ) : (
-                      <tr>
-                        <td colSpan="7" className="py-4 text-center text-gray-500">No issues found matching your filters</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Issue Stats */}
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold mb-4">Issue Statistics</h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-indigo-50 p-4 rounded-lg">
-                  <h4 className="text-sm text-indigo-600 font-medium">Total Issues</h4>
-                  <p className="text-2xl font-bold">{issues.length}</p>
+                      <ArrowDown size={14} className="ml-1" />
+                    ))}
                 </div>
-                <div className="bg-blue-50 p-4 rounded-lg">
-                  <h4 className="text-sm text-blue-600 font-medium">In Progress</h4>
-                  <p className="text-2xl font-bold">{issues.filter(i => i.status === 'In Progress').length}</p>
-                </div>
-                <div className="bg-green-50 p-4 rounded-lg">
-                  <h4 className="text-sm text-green-600 font-medium">Completed</h4>
-                  <p className="text-2xl font-bold">{issues.filter(i => i.status === 'Done').length}</p>
-                </div>
-                <div className="bg-red-50 p-4 rounded-lg">
-                  <h4 className="text-sm text-red-600 font-medium">High Priority</h4>
-                  <p className="text-2xl font-bold">{issues.filter(i => i.priority === 'High').length}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* Team View */}
-        {activeView === 'team' && (
-          <div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold">Team Members</h2>
-                <button 
-                  onClick={() => setIsAddMemberModalOpen(true)}
-                  className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+              </th>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                <div
+                  className="flex items-center cursor-pointer"
+                  onClick={() => handleSort("Module")}
                 >
-                  <Plus size={18} className="mr-2" />
-                  Add Member
-                </button>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {team.map(member => (
-                  <div key={member.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
-                    <div className="flex justify-between">
+                  Module
+                  {sortField === "Module" &&
+                    (sortDirection === "asc" ? (
+                      <ArrowUp size={14} className="ml-1" />
+                    ) : (
+                      <ArrowDown size={14} className="ml-1" />
+                    ))}
+                </div>
+              </th>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                Employee ID
+              </th>
+              <th
+                scope="col"
+                className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                Workload
+              </th>
+              <th
+                scope="col"
+                className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider"
+              >
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {sortedAndFilteredTeam.length > 0 ? (
+              sortedAndFilteredTeam.map((member) => {
+                const workloadPercentage = calculateWorkload(member.id);
+                const workloadStatus = getWorkloadStatus(workloadPercentage);
+
+                return (
+                  <tr key={member.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <img 
-                          src={member.avatar} 
-                          alt={member.name} 
-                          className="w-12 h-12 rounded-full mr-4"
-                        />
-                        <div>
-                          <h3 className="font-semibold">{member.name}</h3>
-                          <p className="text-gray-600">{member.role}</p>
-                          <p className="text-gray-500 text-sm">{member.email}</p>
+                        <div className="flex-shrink-0 h-8 w-8">
+                          <div className="h-8 w-8 rounded-full bg-gray-300 flex items-center justify-center">
+                            <span className="text-sm font-medium text-gray-700">
+                              {member.name?.charAt(0)?.toUpperCase() || 'U'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="ml-4">
+                          <div className="text-sm font-medium text-gray-900">
+                            {member.name}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {member.email}
+                          </div>
                         </div>
                       </div>
-                      <div className="flex space-x-2">
-                        <button 
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">{member.Module}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">{member.id}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="flex-1 mr-4">
+                          <div className="text-xs text-gray-500 mb-1 flex justify-between">
+                            <span>
+                              {
+                                issues.filter(
+                                  (issue) => issue.assignee === member.id
+                                ).length
+                              }{" "}
+                              assigned
+                            </span>
+                            <span>{workloadPercentage}%</span>
+                          </div>
+                          <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div
+                              className={`h-2 rounded-full ${
+                                workloadPercentage > 70
+                                  ? "bg-red-500"
+                                  : workloadPercentage > 30
+                                  ? "bg-yellow-500"
+                                  : "bg-green-500"
+                              }`}
+                              style={{ width: `${workloadPercentage}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                        <span
+                          className={`text-xs px-2 py-1 rounded-full ${workloadStatus.color}`}
+                        >
+                          {workloadStatus.label}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <div className="flex justify-end space-x-3">
+                        <button
                           onClick={() => {
-                            setEditingMember({...member});
+                            setEditingMember({ ...member });
                             setIsEditMemberModalOpen(true);
                           }}
-                          className="text-blue-600 hover:text-blue-800"
+                          className="text-blue-600 hover:text-blue-900 transition-colors"
+                          aria-label="Edit employee"
                         >
                           <Edit size={16} />
                         </button>
-                        <button 
+                        <button
                           onClick={() => {
-                            setItemToDelete({type: 'member', id: member.id, name: member.name});
+                            setItemToDelete({
+                              type: "member",
+                              id: member.id,
+                              name: member.name,
+                            });
                             setIsDeleteConfirmOpen(true);
                           }}
-                          className="text-red-600 hover:text-red-800"
+                          className="text-red-600 hover:text-red-900 transition-colors"
+                          aria-label="Delete employee"
                         >
                           <Trash size={16} />
                         </button>
                       </div>
-                    </div>
-                    
-                    <div className="mt-3 pt-3 border-t">
-                      <p className="text-sm">
-                        <span className="font-medium">{issues.filter(issue => issue.assignee === member.id).length}</span> assigned issues
-                      </p>
-                      <div className="mt-2">
-                        <div className="text-xs text-gray-500 mb-1">Workload</div>
-                        <div className="h-2 bg-gray-200 rounded-full">
-                          <div 
-                            className="h-2 bg-indigo-500 rounded-full"
-                            style={{ width: `${Math.min(100, issues.filter(issue => issue.assignee === member.id).length * 20)}%` }}
-                          ></div>
-                        </div>
+                    </td>
+                  </tr>
+                );
+              })
+            ) : (
+              <tr>
+                <td
+                  colSpan="5"
+                  className="px-6 py-10 text-center text-gray-500"
+                >
+                  No team members found matching your search.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination */}
+      <div className="bg-white px-4 py-3 border-t border-gray-200 sm:px-6">
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-gray-700">
+            Showing{" "}
+            <span className="font-medium">{sortedAndFilteredTeam.length}</span>{" "}
+            employees
+          </div>
+        </div>
+      </div>
+
+      {/* Bulk Upload Modal */}
+      {isBulkUploadModalOpen && (
+        <div className="fixed inset-0 overflow-y-auto z-50">
+          <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div className="fixed inset-0 transition-opacity" aria-hidden="true">
+              <div className="absolute inset-0 bg-gray-500 opacity-75"></div>
+            </div>
+
+            <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+              <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                <div className="flex justify-between items-center pb-4 mb-4 border-b border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900">
+                    Bulk Upload Employees
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setIsBulkUploadModalOpen(false);
+                      setSelectedFile(null);
+                      setUploadResult(null);
+                    }}
+                    className="text-gray-400 hover:text-gray-500"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Template Download */}
+                  <div className="bg-blue-50 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-medium text-blue-800">
+                          Download Template
+                        </h4>
+                        <p className="text-sm text-blue-600 mt-1">
+                          Download the Excel template with required columns
+                        </p>
                       </div>
+                      <button
+                        onClick={downloadTemplate}
+                        className="bg-blue-600 text-white px-3 py-2 rounded-md hover:bg-blue-700 transition-colors flex items-center text-sm"
+                      >
+                        <Download size={14} className="mr-1" />
+                        Template
+                      </button>
                     </div>
                   </div>
-                ))}
+
+                  {/* File Upload */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Select Excel File
+                    </label>
+                    <div className="flex items-center justify-center w-full">
+                      <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                          <FileSpreadsheet size={24} className="text-gray-400 mb-2" />
+                          <p className="mb-2 text-sm text-gray-500">
+                            <span className="font-semibold">Click to upload</span> Excel file
+                          </p>
+                          <p className="text-xs text-gray-500">.xlsx or .xls files only</p>
+                        </div>
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept=".xlsx,.xls"
+                          onChange={handleFileSelect}
+                        />
+                      </label>
+                    </div>
+                    {selectedFile && (
+                      <p className="mt-2 text-sm text-gray-600">
+                        Selected: {selectedFile.name}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Upload Result */}
+                  {uploadResult && (
+                    <div className={`p-4 rounded-lg ${uploadResult.success ? 'bg-green-50' : 'bg-red-50'}`}>
+                      <p className={`text-sm ${uploadResult.success ? 'text-green-800' : 'text-red-800'}`}>
+                        {uploadResult.message}
+                      </p>
+                      {uploadResult.success && uploadResult.count && (
+                        <p className="text-sm text-green-600 mt-1">
+                          {uploadResult.count} employees added successfully.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Required Fields Info */}
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <h4 className="text-sm font-medium text-gray-800 mb-2">
+                      Required Excel Columns:
+                    </h4>
+                    <ul className="text-sm text-gray-600 space-y-1">
+                      <li>• firstname</li>
+                      <li>• lastname</li>
+                      <li>• email</li>
+                      <li>• Module</li>
+                      <li>• companyId</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex justify-end space-x-3">
+                  <button
+                    type="button"
+                    className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    onClick={() => {
+                      setIsBulkUploadModalOpen(false);
+                      setSelectedFile(null);
+                      setUploadResult(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="px-4 py-2 bg-green-600 border border-transparent rounded-md text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    onClick={handleBulkUpload}
+                    disabled={!selectedFile || uploadLoading}
+                  >
+                    {uploadLoading ? "Uploading..." : "Upload Employees"}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-        
-        {/* Time Tracking View */}
-        {activeView === 'time' && (
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-2xl font-bold mb-4">Time Tracking</h2>
-            <EmployeeTimeTracking team={team} issues={issues} />
-          </div>
-        )}
-      </main>
-      
-      {/* Add Issue Modal */}
-      {isAddIssueModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Add New Issue</h2>
-              <button 
-                onClick={() => setIsAddIssueModalOpen(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            
-            <form onSubmit={handleAddIssue}>
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Title</label>
-                <input
-                  type="text"
-                  value={newIssue.title}
-                  onChange={(e) => setNewIssue({...newIssue, title: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Description</label>
-                <textarea
-                  value={newIssue.description}
-                  onChange={(e) => setNewIssue({...newIssue, description: e.target.value})}
-                  className="w-full border rounded-md p-2 h-32"
-                  required
-                />
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="block text-gray-700 mb-2 font-medium">Priority</label>
-                  <select
-                    value={newIssue.priority}
-                    onChange={(e) => setNewIssue({...newIssue, priority: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="block text-gray-700 mb-2 font-medium">Assignee</label>
-                  <select
-                    value={newIssue.assignee}
-                    onChange={(e) => setNewIssue({...newIssue, assignee: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="">Unassigned</option>
-                    {team.map(member => (
-                      <option key={member.id} value={member.id}>{member.name}</option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="block text-gray-700 mb-2 font-medium">Status</label>
-                  <select
-                    value={newIssue.status}
-                    onChange={(e) => setNewIssue({...newIssue, status: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="Open">Open</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Review">Review</option>
-                    <option value="Done">Done</option>
-                  </select>
-                </div>
-              </div>
-              
-              <div className="flex justify-end space-x-2">
-                <button 
-                  type="button" 
-                  onClick={() => setIsAddIssueModalOpen(false)}
-                  className="border border-gray-300 px-4 py-2 rounded-md hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700"
-                >
-                  Add Issue
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
-      
-      {/* Edit Issue Modal */}
-      {isEditIssueModalOpen && editingIssue && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Edit Issue</h2>
-              <button 
-                onClick={() => setIsEditIssueModalOpen(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X size={20} />
-              </button>
+
+      {/* Add Member Modal */}
+      {isAddMemberModalOpen && (
+        <div className="fixed inset-0 overflow-y-auto z-50">
+          <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div className="fixed inset-0 transition-opacity" aria-hidden="true">
+              <div className="absolute inset-0 bg-gray-500 opacity-75"></div>
             </div>
-            
-            <form onSubmit={handleUpdateIssue}>
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Title</label>
-                <input
-                  type="text"
-                  value={editingIssue.title}
-                  onChange={(e) => setEditingIssue({...editingIssue, title: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Description</label>
-                <textarea
-                  value={editingIssue.description}
-                  onChange={(e) => setEditingIssue({...editingIssue, description: e.target.value})}
-                  className="w-full border rounded-md p-2 h-32"
-                  required
-                />
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="block text-gray-700 mb-2 font-medium">Priority</label>
-                  <select
-                    value={editingIssue.priority}
-                    onChange={(e) => setEditingIssue({...editingIssue, priority: e.target.value})}
-                    className="w-full border rounded-md p-2"
+
+            <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+              <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                <div className="flex justify-between items-center pb-4 mb-4 border-b border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900">
+                    Add Employee
+                  </h3>
+                  <button
+                    onClick={() => setIsAddMemberModalOpen(false)}
+                    className="text-gray-400 hover:text-gray-500"
                   >
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
-                  </select>
+                    <X size={20} />
+                  </button>
                 </div>
-                
-                <div>
-                  <label className="block text-gray-700 mb-2 font-medium">Assignee</label>
-                  <select
-                    value={editingIssue.assignee}
-                    onChange={(e) => setEditingIssue({...editingIssue, assignee: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="">Unassigned</option>
-                    {team.map(member => (
-                      <option key={member.id} value={member.id}>{member.name}</option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="block text-gray-700 mb-2 font-medium">Status</label>
-                  <select
-                    value={editingIssue.status}
-                    onChange={(e) => setEditingIssue({...editingIssue, status: e.target.value})}
-                    className="w-full border rounded-md p-2"
-                  >
-                    <option value="Open">Open</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Review">Review</option>
-                    <option value="Done">Done</option>
-                  </select>
+
+                <form onSubmit={handlemanualAddMember}>
+                  <div className="mb-4">
+                    <label
+                      htmlFor="name"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      id="name"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      value={newMember.name}
+                      onChange={(e) =>
+                        setNewMember({ ...newMember, name: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-4">
+                    <label
+                      htmlFor="Module"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Module *
+                    </label>
+                    <input
+                      type="text"
+                      id="Module"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      value={newMember.Module}
+                      onChange={(e) =>
+                        setNewMember({ ...newMember, Module: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-4">
+                    <label
+                      htmlFor="email"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      id="email"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      value={newMember.email}
+                      onChange={(e) =>
+                        setNewMember({ ...newMember, email: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="mt-6 flex justify-end space-x-3">
+                    <button
+                      type="button"
+                      className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      onClick={() => setIsAddMemberModalOpen(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                     type="submit"
+                      className="px-4 py-2 bg-teal-600 border border-transparent rounded-md text-sm font-medium text-white hover:bg-teal-700"
+                    >
+                      Add Employee
+                    </button>
+                  </div>
+                </form>
                 </div>
               </div>
-              
-              <div className="flex justify-end space-x-2">
-                <button 
-                  type="button" 
-                  onClick={() => setIsEditIssueModalOpen(false)}
-                  className="border border-gray-300 px-4 py-2 rounded-md hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700"
-                >
-                  Update Issue
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      
-   {/* Add Team Member Modal */}
-   {isAddMemberModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Add Team Member</h2>
-              <button 
-                onClick={() => setIsAddMemberModalOpen(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X size={20} />
-              </button>
             </div>
-            
-            <form onSubmit={handleAddMember}>
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Name</label>
-                <input
-                  type="text"
-                  value={newMember.name}
-                  onChange={(e) => setNewMember({...newMember, name: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Role</label>
-                <input
-                  type="text"
-                  value={newMember.role}
-                  onChange={(e) => setNewMember({...newMember, role: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Email</label>
-                <input
-                  type="email"
-                  value={newMember.email}
-                  onChange={(e) => setNewMember({...newMember, email: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="flex justify-end space-x-2">
-                <button 
-                  type="button" 
-                  onClick={() => setIsAddMemberModalOpen(false)}
-                  className="border border-gray-300 px-4 py-2 rounded-md hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700"
-                >
-                  Add Member
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+       
       
-      {/* Edit Team Member Modal */}
+      )}
+
+      {/* Edit Member Modal */}
       {isEditMemberModalOpen && editingMember && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Edit Team Member</h2>
-              <button 
-                onClick={() => setIsEditMemberModalOpen(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X size={20} />
-              </button>
+        <div className="fixed inset-0 overflow-y-auto z-50">
+          <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div className="fixed inset-0 transition-opacity" aria-hidden="true">
+              <div className="absolute inset-0 bg-gray-500 opacity-75"></div>
             </div>
-            
-            <form onSubmit={handleUpdateMember}>
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Name</label>
-                <input
-                  type="text"
-                  value={editingMember.name}
-                  onChange={(e) => setEditingMember({...editingMember, name: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
+
+            <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+              <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                <div className="flex justify-between items-center pb-4 mb-4 border-b border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900">
+                    Edit Employee
+                  </h3>
+                  <button
+                    onClick={() => setIsEditMemberModalOpen(false)}
+                    className="text-gray-400 hover:text-gray-500"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <div onSubmit={handleEditMember}>
+                  <div className="mb-4">
+                    <label
+                      htmlFor="edit-name"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      id="edit-name"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      value={editingMember.name}
+                      onChange={(e) =>
+                        setEditingMember({ ...editingMember, name: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-4">
+                    <label
+                      htmlFor="edit-Module"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Module *
+                    </label>
+                    <input
+                      type="text"
+                      id="edit-Module"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      value={editingMember.Module}
+                      onChange={(e) =>
+                        setEditingMember({ ...editingMember, Module: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-4">
+                    <label
+                      htmlFor="edit-email"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      id="edit-email"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      value={editingMember.email}
+                      onChange={(e) =>
+                        setEditingMember({ ...editingMember, email: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="mt-6 flex justify-end space-x-3">
+                    <button
+                      type="button"
+                      className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      onClick={() => setIsEditMemberModalOpen(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="px-4 py-2 bg-blue-600 border border-transparent rounded-md text-sm font-medium text-white hover:bg-blue-700"
+                      onClick={handleEditMember}
+                    >
+                      Update Employee
+                    </button>
+                  </div>
+                </div>
               </div>
-              
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Role</label>
-                <input
-                  type="text"
-                  value={editingMember.role}
-                  onChange={(e) => setEditingMember({...editingMember, role: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-medium">Email</label>
-                <input
-                  type="email"
-                  value={editingMember.email}
-                  onChange={(e) => setEditingMember({...editingMember, email: e.target.value})}
-                  className="w-full border rounded-md p-2"
-                  required
-                />
-              </div>
-              
-              <div className="flex justify-end space-x-2">
-                <button 
-                  type="button" 
-                  onClick={() => setIsEditMemberModalOpen(false)}
-                  className="border border-gray-300 px-4 py-2 rounded-md hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  className="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700"
-                >
-                  Update Member
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
         </div>
       )}
-      
+
       {/* Delete Confirmation Modal */}
       {isDeleteConfirmOpen && itemToDelete && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="mb-4">
-              <h2 className="text-xl font-bold">Confirm Deletion</h2>
-              <p className="mt-2 text-gray-600">
-                Are you sure you want to delete {itemToDelete.type === 'issue' ? 'issue' : 'team member'} 
-                <span className="font-medium"> "{itemToDelete.name}"</span>?
-                {itemToDelete.type === 'member' && 
-                  ' Any issues assigned to this member will be marked as unassigned.'}
-              </p>
+        <div className="fixed inset-0 overflow-y-auto z-50">
+          <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div className="fixed inset-0 transition-opacity" aria-hidden="true">
+              <div className="absolute inset-0 bg-gray-500 opacity-75"></div>
             </div>
-            
-            <div className="flex justify-end space-x-2">
-              <button 
-                onClick={() => setIsDeleteConfirmOpen(false)}
-                className="border border-gray-300 px-4 py-2 rounded-md hover:bg-gray-100"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={itemToDelete.type === 'issue' ? handleDeleteIssue : handleDeleteMember}
-                className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700"
-              >
-                Delete
-              </button>
+
+            <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+              <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                <div className="sm:flex sm:items-start">
+                  <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                    <AlertTriangle className="h-6 w-6 text-red-600" />
+                  </div>
+                  <div className="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                    <h3 className="text-lg leading-6 font-medium text-gray-900">
+                      Delete Employee
+                    </h3>
+                    <div className="mt-2">
+                      <p className="text-sm text-gray-500">
+                        Are you sure you want to delete{" "}
+                        <span className="font-medium">{itemToDelete.name}</span>?
+                        This action cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                <button
+                  type="button"
+                  className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm"
+                  onClick={handleDeleteMember}
+                >
+                  Delete
+                </button>
+                <button
+                  type="button"
+                  className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
+                  onClick={() => {
+                    setIsDeleteConfirmOpen(false);
+                    setItemToDelete(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
     </div>
   );
-}
+};
 
 export default Team;

@@ -6,9 +6,12 @@ const CustomerSignup = () => {
         email: "",
         password: "",
         confirmPassword: "",
+        companyId: ""
     });
 
     const [errors, setErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitMessage, setSubmitMessage] = useState({ type: "", text: "" });
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -31,18 +34,77 @@ const CustomerSignup = () => {
         if (formData.password !== formData.confirmPassword) {
             newErrors.confirmPassword = "Passwords do not match.";
         }
+        if (!formData.companyId.trim()) {
+            newErrors.companyId = "Company ID is required.";
+        }
         return newErrors;
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const validationErrors = validateForm();
+        
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
-        } else {
-            setErrors({});
-            console.log("Signup successful:", formData);
-            // Add your signup logic here
+            return;
+        }
+        
+        setErrors({});
+        setIsSubmitting(true);
+        setSubmitMessage({ type: "", text: "" });
+        
+        try {
+            // Prepare payload for API
+            const payload = {
+                name: formData.name,
+                email: formData.email,
+                password: formData.password,
+                companyId: formData.companyId
+            };
+            
+            // Make API call
+            const response = await fetch("http://103.151.107.115:5000/customer/signup", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            });
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.message || "Signup failed");
+            }
+            
+            // Success
+            setSubmitMessage({ 
+                type: "success", 
+                text: "Signup successful! Redirecting to login..." 
+            });
+            
+            // Reset form
+            setFormData({
+                name: "",
+                email: "",
+                password: "",
+                confirmPassword: "",
+                companyId: ""
+            });
+            
+            // Redirect to login after successful signup
+            setTimeout(() => {
+                window.location.href = "/company/dashboard";
+            }, 2000);
+            
+        } catch (error) {
+            console.error("Signup error:", error);
+            setSubmitMessage({ 
+                type: "error", 
+                text: error.message || "Something went wrong. Please try again." 
+            });
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -57,7 +119,7 @@ const CustomerSignup = () => {
                     </p>
                     <div className="mt-8">
                         <img
-                            src="https://readytrainingonline.com/wp-content/uploads/2015/04/03.05.24-LEAST-Customer-Service-v2.jpg"
+                            src="/api/placeholder/600/400"
                             alt="Signup Illustration"
                             className="rounded-lg shadow-md"
                         />
@@ -72,7 +134,36 @@ const CustomerSignup = () => {
                     <p className="mt-2 text-sm text-center text-gray-600">
                         Create your account to get started.
                     </p>
+                    
+                    {/* Display success or error message */}
+                    {submitMessage.text && (
+                        <div className={`mt-4 p-3 rounded-md ${
+                            submitMessage.type === "success" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                        }`}>
+                            {submitMessage.text}
+                        </div>
+                    )}
+                    
                     <form onSubmit={handleSubmit} className="mt-6 space-y-6" noValidate>
+                        <div>
+                            <label htmlFor="companyId" className="block text-sm font-medium text-gray-700">
+                                Company ID
+                            </label>
+                            <input
+                                type="text"
+                                id="companyId"
+                                name="companyId"
+                                value={formData.companyId}
+                                onChange={handleChange}
+                                className={`w-full px-4 py-3 mt-1 border rounded-lg focus:outline-none focus:ring-2 ${
+                                    errors.companyId ? "border-red-500 focus:ring-red-500" : "focus:ring-green-500"
+                                }`}
+                                placeholder="Enter company ID"
+                                aria-invalid={!!errors.companyId}
+                                required
+                            />
+                            {errors.companyId && <p className="mt-1 text-sm text-red-500">{errors.companyId}</p>}
+                        </div>
                         <div>
                             <label htmlFor="name" className="block text-sm font-medium text-gray-700">
                                 Name
@@ -154,14 +245,15 @@ const CustomerSignup = () => {
                         <button
                             type="submit"
                             className="w-full px-4 py-3 text-white bg-gradient-to-r from-green-500 to-teal-600 rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-green-500"
+                            disabled={isSubmitting}
                         >
-                            Sign Up
+                            {isSubmitting ? "Signing Up..." : "Sign Up"}
                         </button>
                     </form>
                     <p className="mt-4 text-sm text-center text-gray-600">
-                        Already have an account?{" "}
-                        <a href="/customer_login" className="text-green-500 hover:underline">
-                            Log in
+                        Back to Dashboard ?{" "}
+                        <a href="/company/dashboard" className="text-green-500 hover:underline">
+                            Dashboard
                         </a>
                     </p>
                 </div>

@@ -1,279 +1,313 @@
-import React, { useState } from 'react';
-import { Calendar, Plus, Users, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Send, Check, CheckCheck } from 'lucide-react';
 
-const CompanyCalendar = () => {
-  const [showAddEventModal, setShowAddEventModal] = useState(false);
-  const [currentMonth, setCurrentMonth] = useState("April 2025");
-  const [events, setEvents] = useState([
-    { id: 1, title: 'Team Meeting', date: 'April 3, 9:00 AM', type: 'Meeting', employees: ['John Doe', 'Jane Smith'] },
-    { id: 2, title: 'Project Review', date: 'April 8, 2:00 PM', type: 'Review', employees: ['Mike Johnson', 'Sarah Williams', 'David Brown'] },
-    { id: 3, title: 'Client Call', date: 'April 12, 11:30 AM', type: 'Call', employees: ['Jane Smith'] }
-  ]);
+// API service for messages
+const messageService = {
+  getMessages: async (chatId) => {
+    try {
+      const response = await fetch(`/api/chats/${chatId}/messages`);
+      if (!response.ok) throw new Error('Failed to fetch messages');
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching messages:', error);
+      return [];
+    }
+  },
   
-  const [newEvent, setNewEvent] = useState({
-    title: '',
-    date: '',
-    time: '',
-    type: 'Meeting',
-    employees: []
-  });
-
-  const [allEmployees, setAllEmployees] = useState([
-    'John Doe', 'Jane Smith', 'Mike Johnson', 'Sarah Williams', 'David Brown', 
-    'Lisa Garcia', 'Robert Chen', 'Emily Taylor', 'Michael Wilson', 'Amanda Lopez'
-  ]);
-
-  const handlePrevMonth = () => {
-    setCurrentMonth("March 2025");
-  };
-
-  const handleNextMonth = () => {
-    setCurrentMonth("May 2025");
-  };
-
-  const handleAddEvent = () => {
-    if (newEvent.title && newEvent.date && newEvent.time) {
-      const formattedDate = `${newEvent.date}, ${newEvent.time}`;
-      setEvents([...events, {
-        id: events.length + 1,
-        title: newEvent.title,
-        date: formattedDate,
-        type: newEvent.type, 
-        employees: newEvent.employees
-      }]);
-      
-      setNewEvent({
-        title: '',
-        date: '',
-        time: '',
-        type: 'Meeting',
-        employees: []
+  sendMessage: async (chatId, content) => {
+    try {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ chatId, content }),
       });
-      
-      setShowAddEventModal(false);
+      if (!response.ok) throw new Error('Failed to send message');
+      return await response.json();
+    } catch (error) {
+      console.error('Error sending message:', error);
+      throw error;
     }
-  };
-
-  const toggleEmployeeSelection = (employee) => {
-    if (newEvent.employees.includes(employee)) {
-      setNewEvent({...newEvent, employees: newEvent.employees.filter(e => e !== employee)});
-    } else {
-      setNewEvent({...newEvent, employees: [...newEvent.employees, employee]});
+  },
+  
+  markAsRead: async (chatId) => {
+    try {
+      const response = await fetch(`/api/chats/${chatId}/read`, {
+        method: 'PUT',
+      });
+      if (!response.ok) throw new Error('Failed to mark messages as read');
+      return await response.json();
+    } catch (error) {
+      console.error('Error marking messages as read:', error);
     }
-  };
+  }
+};
 
-  const getEventTypeColor = (type) => {
-    switch(type) {
-      case 'Meeting': return 'bg-green-100 text-green-800';
-      case 'Review': return 'bg-purple-100 text-purple-800';
-      case 'Call': return 'bg-yellow-100 text-yellow-800';
-      case 'Workshop': return 'bg-blue-100 text-blue-800';
-      case 'Deadline': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getEventIconColor = (type) => {
-    switch(type) {
-      case 'Meeting': return 'bg-green-100 text-green-600';
-      case 'Review': return 'bg-purple-100 text-purple-600';
-      case 'Call': return 'bg-yellow-100 text-yellow-600';
-      case 'Workshop': return 'bg-blue-100 text-blue-600';
-      case 'Deadline': return 'bg-red-100 text-red-600';
-      default: return 'bg-gray-100 text-gray-600';
-    }
-  };
-
+// Message component
+const Message = ({ message, currentUser }) => {
+  const isOwnMessage = message.sender._id === currentUser._id;
+  const readStatus = message.readBy.length > 1 ? <CheckCheck size={16} /> : <Check size={16} />;
+  
   return (
-    <div className="bg-white rounded-lg shadow ">
-      <div className="p-6">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-semibold text-gray-800">Company Calendar</h2>
-          <div className="flex space-x-2">
-            <button 
-              className="px-3 py-1 text-sm bg-blue-600 text-white rounded-md flex items-center gap-1"
-              onClick={() => setShowAddEventModal(true)}
-            >
-              <Plus size={16} /> Add Event
-            </button>
+    <div className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-4`}>
+      <div className={`rounded-lg px-4 py-2 max-w-md ${
+        isOwnMessage ? 'bg-blue-500 text-white' : 'bg-gray-200'
+      }`}>
+        {!isOwnMessage && (
+          <div className="font-semibold text-sm">
+            {`${message.sender.firstName} ${message.sender.lastName}`}
           </div>
-        </div>
-        
-        <div className="mb-6">
-          <div className="flex justify-between items-center mb-4">
-            <button className="p-1 text-gray-500" onClick={handlePrevMonth}><ChevronLeft /></button>
-            <h3 className="text-lg font-medium">{currentMonth}</h3>
-            <button className="p-1 text-gray-500" onClick={handleNextMonth}><ChevronRight /></button>
-          </div>
-          
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-              <div key={day} className="py-2 text-sm font-medium text-gray-500">{day}</div>
-            ))}
-            
-            {Array.from({ length: 30 }).map((_, i) => {
-              const isToday = i === 6;
-              const hasEvent = [2, 7, 11, 18, 24].includes(i);
-              return (
-                <div 
-                  key={i} 
-                  className={`h-16 p-1 border border-gray-100 ${
-                    isToday ? 'bg-blue-50 border-blue-200' : ''
-                  }`}
-                >
-                  <div className="text-right">
-                    <span className={`text-sm ${
-                      isToday ? 'font-bold text-blue-600' : 'text-gray-700'
-                    }`}>
-                      {i + 1}
-                    </span>
-                  </div>
-                  {hasEvent && (
-                    <div className="mt-1">
-                      <div className={`text-xs px-1 py-0.5 rounded truncate ${
-                        i === 2 ? 'bg-green-100 text-green-800' :
-                        i === 7 ? 'bg-purple-100 text-purple-800' :
-                        i === 11 ? 'bg-yellow-100 text-yellow-800' :
-                        i === 18 ? 'bg-blue-100 text-blue-800' :
-                        'bg-red-100 text-red-800'
-                      }`}>
-                        {i === 2 ? 'Team Meeting' :
-                         i === 7 ? 'Project Review' :
-                         i === 11 ? 'Client Call' :
-                         i === 18 ? 'Workshop' :
-                         'Deadline'}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        
-        <div>
-          <h3 className="font-medium text-gray-800 mb-4">Upcoming Events</h3>
-          <div className="space-y-3">
-            {events.map((event) => (
-              <div key={event.id} className="p-3 border border-gray-200 rounded-lg">
-                <div className="flex items-center">
-                  <div className={`h-10 w-10 rounded-full flex items-center justify-center ${getEventIconColor(event.type)}`}>
-                    <Calendar size={16} />
-                  </div>
-                  <div className="ml-3 flex-1">
-                    <p className="text-sm font-medium text-gray-800">{event.title}</p>
-                    <p className="text-xs text-gray-500">{event.date}</p>
-                  </div>
-                  <div className={`px-2 py-1 rounded-full text-xs ${getEventTypeColor(event.type)}`}>
-                    {event.type}
-                  </div>
-                </div>
-                
-                <div className="mt-2 flex items-center">
-                  <Users size={14} className="text-gray-400 mr-1" />
-                  <p className="text-xs text-gray-500">
-                    {event.employees.length ? event.employees.join(', ') : 'No attendees'}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+        )}
+        <p className="mb-1">{message.content}</p>
+        <div className="text-xs flex justify-end items-center">
+          {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {isOwnMessage && <span className="ml-1">{readStatus}</span>}
         </div>
       </div>
+    </div>
+  );
+};
 
-      {/* Add Event Modal */}
-      {showAddEventModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-medium">Add New Event</h3>
-              <button onClick={() => setShowAddEventModal(false)} className="text-gray-500">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Event Title</label>
-                <input
-                  type="text"
-                  className="w-full p-2 border border-gray-300 rounded-md"
-                  value={newEvent.title}
-                  onChange={(e) => setNewEvent({...newEvent, title: e.target.value})}
-                  placeholder="Enter event title"
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                  <input
-                    type="date"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={newEvent.date}
-                    onChange={(e) => setNewEvent({...newEvent, date: e.target.value})}
-                    placeholder="April 15"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Time</label>
-                  <input
-                    type="time"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={newEvent.time}
-                    onChange={(e) => setNewEvent({...newEvent, time: e.target.value})}
-                    placeholder="10:00 AM"
-                  />
-                </div>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Event Type</label>
-                <select
-                  className="w-full p-2 border border-gray-300 rounded-md"
-                  value={newEvent.type}
-                  onChange={(e) => setNewEvent({...newEvent, type: e.target.value})}
-                >
-                  <option value="Meeting">Meeting</option>
-                  <option value="Review">Review</option>
-                  <option value="Call">Call</option>
-                  <option value="Workshop">Workshop</option>
-                  <option value="Deadline">Deadline</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Select Employees</label>
-                <div className="border border-gray-300 rounded-md p-2 max-h-40 overflow-y-auto">
-                  {allEmployees.map((employee) => (
-                    <div key={employee} className="flex items-center mb-1">
-                      <input
-                        type="checkbox"
-                        id={`employee-${employee}`}
-                        checked={newEvent.employees.includes(employee)}
-                        onChange={() => toggleEmployeeSelection(employee)}
-                        className="mr-2"
-                      />
-                      <label htmlFor={`employee-${employee}`} className="text-sm">{employee}</label>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              
-              <div className="pt-3">
-                <button 
-                  className="w-full py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                  onClick={handleAddEvent}
-                >
-                  Create Event
-                </button>
-              </div>
-            </div>
+// Chat component
+const Chat = ({ chatId, currentUser }) => {
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch messages when chat ID changes
+  useEffect(() => {
+    if (!chatId) return;
+    
+    const fetchMessages = async () => {
+      setLoading(true);
+      try {
+        const data = await messageService.getMessages(chatId);
+        setMessages(data);
+        await messageService.markAsRead(chatId);
+      } catch (err) {
+        setError('Failed to load messages');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMessages();
+    
+    // Set up polling for new messages
+    const intervalId = setInterval(fetchMessages, 5000);
+    
+    return () => clearInterval(intervalId);
+  }, [chatId]);
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    
+    if (!newMessage.trim()) return;
+    
+    try {
+      const sentMessage = await messageService.sendMessage(chatId, newMessage);
+      setMessages([...messages, sentMessage]);
+      setNewMessage('');
+    } catch (err) {
+      setError('Failed to send message');
+    }
+  };
+
+  // Auto-scroll to bottom when messages change
+  useEffect(() => {
+    const messageContainer = document.getElementById('message-container');
+    if (messageContainer) {
+      messageContainer.scrollTop = messageContainer.scrollHeight;
+    }
+  }, [messages]);
+
+  if (!chatId) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-gray-500">Select a chat to start messaging</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Chat header */}
+      <div className="bg-white border-b p-4">
+        <h2 className="font-semibold">Chat Room</h2>
+      </div>
+      
+      {/* Messages area */}
+      <div 
+        id="message-container"
+        className="flex-1 overflow-y-auto p-4"
+      >
+        {loading && messages.length === 0 ? (
+          <div className="flex justify-center">
+            <p className="text-gray-500">Loading messages...</p>
           </div>
+        ) : error ? (
+          <div className="text-red-500 text-center">{error}</div>
+        ) : messages.length === 0 ? (
+          <div className="text-gray-500 text-center">No messages yet</div>
+        ) : (
+          messages.map((message) => (
+            <Message 
+              key={message._id} 
+              message={message} 
+              currentUser={currentUser} 
+            />
+          ))
+        )}
+      </div>
+      
+      {/* Message input */}
+      <div className="border-t p-4 bg-white">
+        <form onSubmit={handleSendMessage} className="flex">
+          <input
+            type="text"
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            placeholder="Type a message..."
+            className="flex-1 border rounded-l-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button 
+            type="submit" 
+            className="bg-blue-500 text-white rounded-r-lg px-4 py-2 hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <Send size={20} />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ChatList component
+const ChatItem = ({ chat, isActive, onClick }) => {
+  return (
+    <div 
+      className={`p-4 cursor-pointer hover:bg-gray-100 ${isActive ? 'bg-gray-100' : ''}`}
+      onClick={() => onClick(chat._id)}
+    >
+      <div className="font-medium">{chat.name}</div>
+      <div className="text-sm text-gray-500">
+        {chat.lastMessage ? chat.lastMessage.content.substring(0, 30) + (chat.lastMessage.content.length > 30 ? '...' : '') : 'No messages yet'}
+      </div>
+      {chat.unreadCount > 0 && (
+        <div className="flex justify-end">
+          <span className="bg-blue-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+            {chat.unreadCount}
+          </span>
         </div>
       )}
     </div>
   );
 };
 
-export default CompanyCalendar;
+const ChatList = ({ chats, activeChat, onSelectChat }) => {
+  return (
+    <div className="border-r h-full overflow-y-auto">
+      <div className="p-4 border-b">
+        <h2 className="font-semibold">Conversations</h2>
+      </div>
+      <div>
+        {chats.length === 0 ? (
+          <div className="p-4 text-gray-500">No chats available</div>
+        ) : (
+          chats.map(chat => (
+            <ChatItem 
+              key={chat._id} 
+              chat={chat} 
+              isActive={activeChat === chat._id}
+              onClick={onSelectChat}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Main ChatApp component
+export default function ChatApp() {
+  const [chats, setChats] = useState([]);
+  const [activeChat, setActiveChat] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState(null);
+
+  // Fetch user data and chats on mount
+  useEffect(() => {
+    const fetchUserAndChats = async () => {
+      try {
+        // In a real app, these would be separate API calls
+        // Mocking user data for demo
+        setCurrentUser({
+          _id: 'current-user-id',
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'john.doe@example.com'
+        });
+        
+        // Mock chat data
+        setChats([
+          {
+            _id: 'chat1',
+            name: 'Team Chat',
+            lastMessage: { content: 'Let me know when you finish the task' },
+            unreadCount: 3
+          },
+          {
+            _id: 'chat2',
+            name: 'Project Discussion',
+            lastMessage: { content: 'The meeting is scheduled for tomorrow' },
+            unreadCount: 0
+          },
+          {
+            _id: 'chat3',
+            name: 'Support Team',
+            lastMessage: null,
+            unreadCount: 0
+          }
+        ]);
+        
+        setLoading(false);
+      } catch (err) {
+        console.error('Error fetching initial data:', err);
+        setLoading(false);
+      }
+    };
+
+    fetchUserAndChats();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <p className="text-xl">Loading...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen bg-gray-50">
+      {/* Left sidebar - Chat list */}
+      <div className="w-1/4 bg-white shadow">
+        <ChatList 
+          chats={chats} 
+          activeChat={activeChat} 
+          onSelectChat={setActiveChat} 
+        />
+      </div>
+      
+      {/* Main chat area */}
+      <div className="flex-1">
+        <Chat 
+          chatId={activeChat} 
+          currentUser={currentUser} 
+        />
+      </div>
+    </div>
+  );
+}

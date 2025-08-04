@@ -4,14 +4,14 @@ import { Bell, Settings, LogOut, User, Calendar, Mail, Phone, Edit, Save, X } fr
 const UserProfile = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState({
-    name: 'Alex Morgan',
+    name: 'Jiban jena',
     role: 'System Administrator',
     department: 'IT Operations',
-    location: 'New York, NY',
+    location: 'Bhubaneswar, Odisha',
     employeeId: 'ADM-2023-089',
     memberSince: 'March 2021',
-    email: 'alex.morgan@company.com',
-    phone: '+1 (555) 123-4567'
+    email: 'Jiban.jena@excelligent.com',
+    phone: '+91-9958583205'
   });
   
   const [editedProfile, setEditedProfile] = useState({...profile});

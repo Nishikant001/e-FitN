@@ -5,13 +5,13 @@ import {
   } from 'lucide-react';
 import IssuePriorityBadge from './IssuePriorityBadge';
 
-function IssueItem({ title, id, status, priority, assignee, created, dueDate }) {
+function IssueItem({ title, issueId, status, priority, assignee, created, dueDate }) {
     return (
       <div className="p-4 border border-gray-100 rounded-lg hover:bg-gray-50 cursor-pointer">
         <div className="flex justify-between items-start">
           <div className="flex-1">
             <div className="flex items-center space-x-2">
-              <span className="text-xs font-medium text-gray-500">{id}</span>
+              <span className="text-xs font-medium text-gray-500">{issueId}</span>
               <IssueStatusBadge status={status} />
               <IssuePriorityBadge priority={priority} />
             </div>

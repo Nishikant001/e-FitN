@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Briefcase, Eye, EyeOff, Mail, Lock } from "lucide-react";
 import loginBg from "../../../../assets/c-login/clogin.jpg"; // You'll need to add this image
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import app1 from "../../../../assets/home/App1.png"; // Import your logo or image
 
 export default function CompanyLogin() {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -21,22 +23,47 @@ export default function CompanyLogin() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     setLoginError("");
 
-    // Simulate API call
-    setTimeout(() => {
-      setIsSubmitting(false);
-      // For demo purposes - validate credentials here
-      if (formData.email === "admin@example.com" && formData.password === "password") {
-        // Successful login would redirect
-        window.location.href = "/dashboard";
+    try {
+      const response = await fetch(
+        "http://103.151.107.115:5000/company/employee/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: formData.email,
+            password: formData.password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        // Store the token or user data in localStorage or context
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data));
+
+        // Redirect to dashboard using React Router's navigate
+        navigate("/company/dashboard"); // Use navigate instead of window.location.href
       } else {
-        setLoginError("Invalid email or password. Please try again.");
+        // Handle error response
+        setLoginError(
+          data.message || "Login failed. Please check your credentials."
+        );
       }
-    }, 1000);
+    } catch (error) {
+      console.error("Login error:", error);
+      setLoginError("Network error. Please try again later.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const togglePasswordVisibility = () => {
@@ -50,11 +77,12 @@ export default function CompanyLogin() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <a href="#" className="flex-shrink-0 flex items-center">
-                <Briefcase className="h-8 w-8 text-teal-600" />
-                <span className="ml-2 text-xl font-bold text-gray-800">
-                  IssueTrack
-                </span>
+              <a href="/" className="flex-shrink-0 flex items-center">
+                <img
+                  src={app1} // Replace with your actual image path
+                  alt="Logo"
+                  className="h-15 w-auto object-contain" // Adjust size as needed
+                />
               </a>
             </div>
             <div className="flex items-center">
@@ -64,7 +92,7 @@ export default function CompanyLogin() {
               >
                 Don't have an account?{" "}
                 <Link to="/cregistration">
-                <span className="text-teal-600">Register</span>
+                  <span className="text-teal-600">Register</span>
                 </Link>
               </a>
             </div>
@@ -210,15 +238,6 @@ export default function CompanyLogin() {
                       Remember me
                     </label>
                   </div>
-
-                  <div className="text-sm">
-                    <a
-                      href="#"
-                      className="font-medium text-teal-600 hover:text-teal-500"
-                    >
-                      Forgot your password?
-                    </a>
-                  </div>
                 </div>
 
                 <div>
@@ -237,72 +256,6 @@ export default function CompanyLogin() {
                   <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t border-gray-300"></div>
                   </div>
-                  <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-white text-gray-500">
-                      Or continue with
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 rounded-lg shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500"
-                  >
-                    <svg
-                      className="h-5 w-5"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                      aria-hidden="true"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M10 1C5.03 1 1 5.03 1 10c0 3.97 2.58 7.35 6.16 8.54.45.08.62-.2.62-.44v-1.54c-2.5.55-3.03-1.06-3.03-1.06-.41-1.04-1-1.32-1-1.32-.82-.56.06-.55.06-.55.9.06 1.38.93 1.38.93.8 1.37 2.1.98 2.62.75.08-.58.31-.98.57-1.2-2-.23-4.11-1-4.11-4.44 0-.98.35-1.78.93-2.41-.09-.23-.4-1.15.09-2.4 0 0 .76-.24 2.5.93A8.74 8.74 0 0110 5.24c.85 0 1.7.11 2.5.33 1.74-1.17 2.5-.93 2.5-.93.5 1.25.18 2.17.09 2.4.58.63.93 1.43.93 2.41 0 3.45-2.1 4.21-4.11 4.44.32.28.61.82.61 1.66v2.46c0 .24.16.52.62.44C16.42 17.35 19 13.97 19 10c0-4.97-4.03-9-9-9z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                    <span className="ml-2">GitHub</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 rounded-lg shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500"
-                  >
-                    <svg
-                      className="h-5 w-5 text-blue-600"
-                      fill="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                        fill="#4285F4"
-                      />
-                      <path
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                        fill="#34A853"
-                      />
-                      <path
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                        fill="#FBBC05"
-                      />
-                      <path
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                        fill="#EA4335"
-                      />
-                    </svg>
-                    <span className="ml-2">Google</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-8 text-center text-sm text-gray-500">
-                <div className="mb-2">
-                  For demo purposes, use:
-                </div>
-                <div className="font-mono bg-gray-100 p-2 rounded-lg inline-block">
-                  Email: admin@example.com
-                  <br />
-                  Password: password
                 </div>
               </div>
             </div>

@@ -39,7 +39,7 @@ const Login = () => {
 
     try {
       setIsOtpSending(true);
-      const response = await fetch("http://localhost:5000/auth/request-otp", {
+      const response = await fetch("http://103.151.107.115:5000/emp/request-otp", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

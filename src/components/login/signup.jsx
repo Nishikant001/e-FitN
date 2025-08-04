@@ -9,6 +9,10 @@ const SignupPage = () => {
     password: '',
     confirmPassword: ''
   });
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -18,10 +22,60 @@ const SignupPage = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleOtpChange = (e) => {
+    setOtp(e.target.value);
+  };
+
+  const requestOtp = async () => {
+    // Validate email first
+    if (!formData.email || !/\S+@\S+\.\S+/.test(formData.email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    
+    try {
+      const response = await fetch('http://103.151.107.115:5000/emp/request-otp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email: formData.email })
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setOtpSent(true);
+        setError('');
+      } else {
+        setError(data.message || 'Failed to send OTP. Please try again.');
+      }
+    } catch (err) {
+      setError('Network error. Please check your connection and try again.');
+      console.error('Error requesting OTP:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Add signup logic here
-    console.log('Form submitted', formData);
+    
+    // If OTP has not been sent yet, request OTP first
+    if (!otpSent) {
+      requestOtp();
+      return;
+    }
+    
+    // Here you would validate OTP and complete signup
+    // This would be your actual signup logic
+    console.log('Form submitted', { ...formData, otp });
+    
+    // Add your complete signup logic here
+    // e.g., verify OTP and create user account
   };
 
   return (
@@ -58,6 +112,11 @@ const SignupPage = () => {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-white">
         <div className="w-full max-w-md">
           <h1 className="text-4xl font-bold mb-6 text-gray-800">Create Account</h1>
+          {error && (
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+              {error}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="relative">
               <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -68,6 +127,7 @@ const SignupPage = () => {
                 value={formData.username}
                 onChange={handleChange}
                 className="w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
               />
             </div>
 
@@ -80,6 +140,7 @@ const SignupPage = () => {
                 value={formData.email}
                 onChange={handleChange}
                 className="w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
               />
             </div>
 
@@ -92,6 +153,7 @@ const SignupPage = () => {
                 value={formData.password}
                 onChange={handleChange}
                 className="w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
               />
             </div>
 
@@ -104,21 +166,35 @@ const SignupPage = () => {
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 className="w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
               />
             </div>
 
-          <Link to='/login'>
+            {otpSent && (
+              <div className="relative">
+                <AtSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                <input 
+                  type="text" 
+                  placeholder="Enter OTP sent to your email"
+                  value={otp}
+                  onChange={handleOtpChange}
+                  className="w-full pl-10 pr-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+            )}
+
             <button 
               type="submit" 
-              className="w-full bg-teal-700 text-white py-3 rounded-lg hover:bg-blue-600 transition duration-300"
+              className="w-full bg-teal-700 text-white py-3 rounded-lg hover:bg-teal-600 transition duration-300"
+              disabled={loading}
             >
-              Sign Up
+              {loading ? 'Processing...' : (otpSent ? 'Verify OTP & Sign Up' : 'Request OTP')}
             </button>
-            </Link>
 
             <div className="text-center mt-4">
               <p className="text-gray-600">
-                Already have an account? <a href="/login" className="text-blue-500 hover:underline">Log in</a>
+                Already have an account? <Link to="/login" className="text-blue-500 hover:underline">Log in</Link>
               </p>
             </div>
           </form>

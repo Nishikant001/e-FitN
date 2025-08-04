@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Briefcase, BarChart2, Check, Users, Clock, Menu, X } from 'lucide-react';
 import logo from "../../../../assets/home/home-removebg-preview.png";
+import app1 from "../../../../assets/home/App1.png";
 
 export default function IssueLogHomePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -14,10 +15,12 @@ export default function IssueLogHomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <span className="flex items-center">
-                <Briefcase className="h-8 w-8 text-teal-600" />
-                <span className="ml-2 text-xl font-bold text-gray-800">IssueTrack</span>
-              </span>
+              <img
+                    src={app1} // Replace with your actual image path
+                    alt="Logo"
+                    className="h-15 w-auto object-contain" // Adjust size as needed
+                  />
+                
               
             </div>
             <div className="hidden md:ml-6 md:flex md:items-center">
@@ -29,14 +32,14 @@ export default function IssueLogHomePage() {
                 </button>
                 {isLoginHovered && (
                   <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10">
-                    <a href="/cregistration" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
-                      Register Company
+                    <a href="/auth/company/login" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                      Login Company
                     </a>
                     <a href="/emp_reg" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                       EMPLOYEE Login 
                     </a>
                     <a href="/customer_login"  className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
-                      EMPLOYEE Login 
+                      Customer Login 
                     </a>
                   </div>
                 )}
@@ -107,7 +110,7 @@ export default function IssueLogHomePage() {
       <div className="py-12 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
-            <h2 className="text-3xl font-extrabold text-gray-900">Why Choose IssueTrack?</h2>
+            <h2 className="text-3xl font-extrabold text-gray-900">Why Choose <mark>e-FitN </mark>?</h2>
             <p className="mt-4 max-w-2xl text-xl text-gray-500 mx-auto">
               Everything you need to manage and resolve issues effectively.
             </p>
@@ -206,8 +209,11 @@ export default function IssueLogHomePage() {
         <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row justify-between items-center">
             <div className="flex items-center mb-4 md:mb-0">
-              <Briefcase className="h-8 w-8 text-white" />
-              <span className="ml-2 text-xl font-bold text-white">IssueTrack</span>
+              <img
+                    src={app1} // Replace with your actual image path
+                    alt="Logo"
+                    className="h-15 w-auto object-contain" // Adjust size as needed
+                  />
             </div>
             <div className="flex items-center space-x-6">
               <a href="#" className="text-gray-300 hover:text-white">
